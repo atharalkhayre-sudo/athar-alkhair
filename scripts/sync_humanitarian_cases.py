@@ -1,11 +1,6 @@
 #!/usr/bin/env python3
 """
-سكربت تحديث شبه آلي لحالات حملة "أثر الخير" في Supabase من مصدر إنساني رسمي (ReliefWeb API).
-يُشغَّل عبر GitHub Actions أو يدويًا مع ضبط متغيرات البيئة التالية:
-  - SUPABASE_URL: https://inrxanvpofwsnygonaln.supabase.co
-  - SUPABASE_SERVICE_ROLE_KEY: المفتاح السري (service_role / sb_secret) يُحفظ في GitHub Secrets فقط
-  - RELIEFWEB_APPNAME: اسم تطبيق مسجل لدى ReliefWeb API (مثال: athar-alkhair-campaign)
-  - DRY_RUN: "true" لمعاينة الحالات دون إدخالها في قاعدة البيانات (الافتراضي: "false")
+سكربت تحديث شبه آلي لحالات حملة "أثر الخير" في Supabase من مصدر إنساني رسمي (ReliefWeb API v2 + RSS Fallback).
 """
 
 import os
@@ -14,6 +9,7 @@ import json
 import urllib.request
 import urllib.parse
 import urllib.error
+import xml.etree.ElementTree as ET
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -36,43 +32,76 @@ def classify_case(title: str, body: str) -> tuple[str, str, str]:
     return ("أسر", "☼", "family")
 
 
-def fetch_reliefweb_reports(appname: str, limit: int = 5) -> list[dict]:
-    params = {
-        "appname": appname,
-        "limit": str(limit),
+def fetch_reliefweb_v2(appname: str, limit: int = 5) -> list[dict]:
+    url = f"https://api.reliefweb.int/v2/reports?appname={urllib.parse.quote(appname)}"
+    body = json.dumps({
+        "limit": limit,
         "preset": "latest",
-        "fields[include][]": ["title", "url", "date.created", "country.name", "source.shortname"],
-    }
-    query = []
-    for k, v in params.items():
-        if isinstance(v, list):
-            for item in v:
-                query.append(f"{urllib.parse.quote(k)}={urllib.parse.quote(item)}")
-        else:
-            query.append(f"{urllib.parse.quote(k)}={urllib.parse.quote(v)}")
-    url = "https://api.reliefweb.int/v1/reports?" + "&".join(query)
-    req = urllib.request.Request(url, headers={"User-Agent": f"{appname}/1.0"})
+        "fields": {
+            "include": ["title", "url", "date.created", "country.name", "source.shortname"]
+        }
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "User-Agent": f"{appname}/2.0",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+    )
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
-    return payload.get("data", [])
-
-
-def build_candidate_cases(reports: list[dict]) -> list[dict]:
-    cases = []
-    for item in reports:
+    results = []
+    for item in payload.get("data", []):
         fields = item.get("fields", {})
-        raw_title = (fields.get("title") or "").strip()
-        if not raw_title:
+        title = (fields.get("title") or "").strip()
+        if not title:
             continue
         countries = [c.get("name", "") for c in fields.get("country", []) if c.get("name")]
         sources = [s.get("shortname", "") for s in fields.get("source", []) if s.get("shortname")]
-        source_url = fields.get("url", "")
-        region_txt = "، ".join(countries[:2]) if countries else "مناطق متأثرة"
-        src_txt = " / ".join(sources[:2]) if sources else "تقارير إنسانية دولية"
+        results.append({
+            "title": title,
+            "url": fields.get("url", ""),
+            "region": "، ".join(countries[:2]) if countries else "مناطق متأثرة",
+            "source": " / ".join(sources[:2]) if sources else "تقارير إنسانية دولية",
+        })
+    return results
+
+
+def fetch_reliefweb_rss(appname: str, limit: int = 5) -> list[dict]:
+    rss_url = "https://reliefweb.int/updates/rss.xml"
+    req = urllib.request.Request(rss_url, headers={"User-Agent": f"{appname}/2.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        xml_data = resp.read()
+    root = ET.fromstring(xml_data)
+    results = []
+    for item in root.findall("./channel/item")[:limit]:
+        title = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        if not title:
+            continue
+        region = title.split(":", 1)[0].strip() if ":" in title else "مناطق متأثرة"
+        results.append({
+            "title": title,
+            "url": link,
+            "region": region[:60] or "مناطق متأثرة",
+            "source": "ReliefWeb",
+        })
+    return results
+
+
+def build_candidate_cases(items: list[dict]) -> list[dict]:
+    cases = []
+    for item in items:
+        raw_title = item["title"]
+        region_txt = item["region"]
+        src_txt = item["source"]
+        source_url = item["url"]
 
         category, icon, style = classify_case(raw_title, region_txt)
-        short_title = f"مساندة إنسانية ({region_txt}): {raw_title[:85]}"
-        short_title = short_title[:140]
+        short_title = f"مساندة إنسانية ({region_txt}): {raw_title[:85]}"[:140]
 
         description = (
             f"حالة مستلهمة من تقرير إنساني دولي ({src_txt}) يسلّط الضوء على احتياجات في {region_txt}: {raw_title}. "
@@ -94,7 +123,7 @@ def build_candidate_cases(reports: list[dict]) -> list[dict]:
             "need": need,
             "image_url": "",
             "video_url": "",
-            "active": False,  # تُنشأ كمسودة/غير منشورة ليراجعها المدير قبل النشر
+            "active": False,
         })
     return cases
 
@@ -135,31 +164,29 @@ def insert_cases(supabase_url: str, service_key: str, rows: list[dict]) -> int:
 
 
 def main() -> int:
-    appname = os.environ.get("RELIEFWEB_APPNAME", "").strip()
+    appname = os.environ.get("RELIEFWEB_APPNAME", "athar-alkhair-campaign").strip() or "athar-alkhair-campaign"
     supabase_url = os.environ.get("SUPABASE_URL", "").strip()
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     dry_run = env_bool("DRY_RUN", default=False)
-    limit = int(os.environ.get("CASE_LIMIT", "3"))
+    limit = max(1, min(int(os.environ.get("CASE_LIMIT", "3")), 10))
 
-    if not appname:
-        print("خطأ: يجب ضبط متغير RELIEFWEB_APPNAME (اسم تطبيق معتمد لدى ReliefWeb API).", file=sys.stderr)
-        return 1
-
+    items = []
     try:
-        reports = fetch_reliefweb_reports(appname=appname, limit=max(1, min(limit, 10)))
-    except urllib.error.HTTPError as e:
-        print(f"فشل جلب البيانات من ReliefWeb (HTTP {e.code}): {e.reason}", file=sys.stderr)
-        return 1
+        items = fetch_reliefweb_v2(appname=appname, limit=limit)
+        print("تم جلب التقارير عبر ReliefWeb API v2.")
     except Exception as e:
-        print(f"تعذر الاتصال بـ ReliefWeb: {e}", file=sys.stderr)
-        return 1
+        print(f"تعذر الاتصال بـ API v2 ({e})، جارٍ التحويل إلى تغذية ReliefWeb RSS...")
+        try:
+            items = fetch_reliefweb_rss(appname=appname, limit=limit)
+            print("تم جلب التقارير عبر تغذية ReliefWeb RSS الرسمية.")
+        except Exception as rss_err:
+            print(f"فشل جلب البيانات من ReliefWeb: {rss_err}", file=sys.stderr)
+            return 1
 
-    candidates = build_candidate_cases(reports)
+    candidates = build_candidate_cases(items)
     print(f"تم استخراج {len(candidates)} حالة مرشحة من التقارير.")
 
     if dry_run or not supabase_url or not service_key:
-        if not dry_run:
-            print("تنبيه: لم يتم ضبط SUPABASE_URL أو SUPABASE_SERVICE_ROLE_KEY؛ سيتم عرض الحالات دون إدخالها.")
         print(json.dumps(candidates, ensure_ascii=False, indent=2))
         return 0
 
