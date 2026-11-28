@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10251f">
+<meta name="description" content="أثر الخير — حملة تضامن إنساني: تعرّف على الحالات، اختر ما يلامس قلبك، وتبرّع عبر InstaPay أو فودافون كاش.">
+<title>أثر الخير | كل مساهمة تصنع فرقًا</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%99%A1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="topline"><div class="container"><span>🤍 الخير يبدأ بخطوة صغيرة</span><span>التحويل عبر InstaPay أو فودافون كاش — <b class="phone-number" dir="ltr">+201026679987</b></span></div></div>
+
+<header class="header"><div class="container nav">
+<a class="brand" href="#" onclick="go('home');return false"><span class="brandmark">♡</span><span>أثر الخير</span></a>
+<nav class="links" id="mainLinks">
+<a href="#" onclick="go('home');return false">الرئيسية</a>
+<a href="#cases" onclick="go('home');return false">الحالات</a>
+<a href="#" onclick="go('transparency');return false">الشفافية</a>
+<a href="#" onclick="go('about');return false">عن الحملة</a>
+</nav>
+<div class="nav-actions">
+<button class="btn outline login-btn" onclick="openLogin()">دخول الإدارة</button>
+<button class="btn primary donate-btn" onclick="go('home');document.getElementById('cases').scrollIntoView({behavior:'smooth'})">تبرّع الآن</button>
+<button class="menu-btn" id="menuBtn" aria-label="القائمة">☰</button>
+</div>
+</div></header>
+
+<main>
+<div id="home" class="page active">
+<section class="hero"><div class="container hero-inner">
+<div>
+<div class="eyebrow">معًا نصنع أثرًا لا يُنسى</div>
+<h1>ربما لا تغيّر العالم كله،<br>لكن يمكنك تغيير عالم إنسان.</h1>
+<p>وراء كل حالة حكاية، ووراء كل تبرّع أمل جديد. تعرّف على الحالات، اقرأ قصصها، واختر كيف يمكنك المساعدة اليوم.</p>
+<div class="hero-actions">
+<button class="btn gold" onclick="document.getElementById('cases').scrollIntoView({behavior:'smooth'})">شارك في الخير <span>←</span></button>
+<button class="btn outline" onclick="go('transparency')">كيف نحافظ على الثقة؟</button>
+</div>
+</div>
+<div class="hero-art"><div class="heart-art">♡</div><div class="floating float1">كل تبرّع له قيمة</div><div class="floating float2">الأمل يبدأ بالتكافل ✨</div></div>
+</div></section>
+
+<div class="container stats">
+<div class="stat"><b id="caseCount">0</b><span>حالة في الحملة</span></div>
+<div class="stat"><b>بخطوة</b><span>تبدأ رحلة العطاء</span></div>
+</div>
+
+<section id="cases"><div class="container">
+<div class="section-head"><div><span class="tag">اختر الحالة التي تلامس قلبك</span><h2>حالات تحتاج إلى دعمك</h2><p>اقرأ التفاصيل وتعرّف على الاحتياج قبل اتخاذ قرار التبرّع.</p></div><button class="btn outline" onclick="openLogin()">دخول لوحة الإدارة</button></div>
+<div id="setupNotice" class="notice hidden"><b>إعداد أولي مطلوب:</b> لم تُوجد جداول الحملة في Supabase بعد. نفّذ ملف <b dir="ltr">supabase-schema.sql</b> ثم أعد تحميل الصفحة؛ الحالات المعروضة الآن للمعاينة فقط.</div>
+<div class="filters" id="filters">
+<button class="filter active" data-cat="الكل">كل الحالات</button>
+<button class="filter" data-cat="علاج">علاج</button>
+<button class="filter" data-cat="إغاثة">إغاثة</button>
+<button class="filter" data-cat="حوادث">حوادث وكوارث</button>
+<button class="filter" data-cat="أسر">أسر واحتياجات</button>
+</div>
+<div class="cards" id="caseCards"></div>
+<div class="notice"><b>طريقة التبرّع:</b> تحويل يدوي عبر InstaPay أو فودافون كاش إلى الرقم <b class="phone-number" dir="ltr">+201026679987</b>. لا يُعدّ التبرّع مكتملًا إلا بعد تحقّق إدارة الحملة من إشعار التحويل.</div>
+</div></section>
+
+<section class="impact"><div class="container">
+<div class="section-head"><div><span class="tag">أثر يتجاوز المبلغ</span><h2>لماذا نؤمن بقوة المشاركة؟</h2><p>المساعدة ليست قيمة مالية فقط؛ إنها رسالة تضامن وكرامة وأمل.</p></div></div>
+<div class="impact-grid">
+<div class="impact-item"><div class="impact-icon">♡</div><h3>كرامة الإنسان أولًا</h3><p>نعرض الاحتياج بلغة محترمة، ونحافظ على خصوصية أصحاب الحالات وحقهم في الكرامة.</p></div>
+<div class="impact-item"><div class="impact-icon">✦</div><h3>وضوح قبل التبرّع</h3><p>يعرف المتبرّع هدف الحالة، ورقم التحصيل المعلن، ووسيلة التحويل قبل أن يُقدم على الخطوة.</p></div>
+<div class="impact-item"><div class="impact-icon">⌁</div><h3>متابعة مستمرة</h3><p>تُحدَّث الحالات ويُوثَّق ما يتم تحصيله، لبناء الثقة ومحاسبة القائمين على الحملة.</p></div>
+</div>
+</div></section>
+
+<section><div class="container trust">
+<div class="trust-panel"><span class="eyebrow">الثقة مسؤولية</span><h2>التعاطف وحده لا يكفي؛ الشفافية تحمي الجميع.</h2><p>نوضّح لكل متبرّع كيف يُحوّل، وإلى مَن، ومتى يُحتسب تبرّعه. احتفظ دائمًا بإشعار التحويل الخاص بك.</p><button class="btn gold" onclick="go('transparency')">اقرأ مبادئ الشفافية</button></div>
+<div class="trust-list">
+<div class="trust-row"><div class="check">✓</div><div><b>حالة موثّقة</b><span>تُنشر الحالات بعد مراجعة وصفها وتحديد الاحتياج بدقة.</span></div></div>
+<div class="trust-row"><div class="check">✓</div><div><b>رقم تحصيل معلن</b><span>رقم <b class="phone-number" dir="ltr">+201026679987</b> هو وسيلة التحصيل المعلنة للحملة عبر InstaPay وفودافون كاش.</span></div></div>
+<div class="trust-row"><div class="check">✓</div><div><b>إثبات ملكية الرقم</b><span>تُعرض مستندات أو بيانات إثبات ملكية رقم التحصيل في صفحة الشفافية.</span></div></div>
+<div class="trust-row"><div class="check">✓</div><div><b>احتساب بعد التحقق</b><span>يُضاف المبلغ إلى الحالة فقط بعد التحقق من إشعار التحويل لدى الإدارة.</span></div></div>
+</div>
+</div></section>
+</div>
+
+<div id="detail" class="page">
+<div class="page-title"><div class="container"><span class="tag">تفاصيل الحالة</span><h1 id="detailTitle">تفاصيل الحالة</h1><p>كل قصة تستحق أن تُروى باحترام وصدق.</p></div></div>
+<div class="container detail-layout">
+<article class="detail-main">
+<div class="detail-media-stack">
+<div id="detailVisual" class="detail-visual"></div>
+<div id="detailVideoBox" class="detail-video-box hidden">
+<small id="detailVideoNote">مقطع فيديو قصير مرفق للحالة (حد أقصى 60 ثانية)</small>
+<video id="detailVideo" controls playsinline preload="metadata"></video>
+</div>
+</div>
+<span id="detailCategory" class="tag"></span><h2 id="detailHeading"></h2>
+<p id="detailStory"></p><h3>كيف يمكن أن تساعد؟</h3><p id="detailNeed"></p>
+<div class="notice">يُحوّل التبرّع يدويًا عبر InstaPay أو فودافون كاش إلى <b class="phone-number" dir="ltr">+201026679987</b>، ويُحتسب بعد التحقق من إشعار التحويل.</div>
+<button class="btn outline" onclick="go('home')">→ العودة إلى الحالات</button>
+</article>
+<aside class="sidebox">
+<h3>تفاصيل الحالة</h3>
+<button class="btn primary" onclick="startDonation()">تبرّع لهذه الحالة</button>
+<small style="display:block;color:var(--muted);margin-top:10px">لن تُفتح صفحة دفع إلكترونية؛ ستحصل على رقم التحويل وخطواته.</small>
+</aside>
+</div>
+</div>
+
+<div id="donate" class="page">
+<div class="page-title"><div class="container"><span class="tag">خطوات التبرّع</span><h1>أربع خطوات واضحة</h1><p>اختر المبلغ والوسيلة، ثم حوّل إلى الرقم المعلن واحتفظ بإشعار التحويل.</p></div></div>
+<div class="container"><div class="wizard">
+<div class="steps"><i class="step done" id="s1"></i><i class="step" id="s2"></i><i class="step" id="s3"></i><i class="step" id="s4"></i></div>
+
+<div id="donateStep1">
+<h2>اختر مبلغ التبرّع</h2><p class="sub" id="donateCaseName"></p>
+<div class="amounts">
+<button class="amount" data-amount="50">50 جنيه</button>
+<button class="amount" data-amount="100">100 جنيه</button>
+<button class="amount" data-amount="250">250 جنيه</button>
+<button class="amount" data-amount="500">500 جنيه</button>
+<button class="amount" data-amount="1000">1000 جنيه</button>
+<button class="amount" data-amount="2500">2500 جنيه</button>
+</div>
+<div class="field"><label>أو أدخل مبلغًا آخر بالجنيه المصري</label><input type="number" min="1" max="1000000" id="customAmount" placeholder="مثال: 150"></div>
+<div class="wizard-actions"><span></span><button class="btn primary" onclick="nextStep(2)">متابعة</button></div>
+</div>
+
+<div id="donateStep2" class="hidden">
+<h2>اختر وسيلة التحويل</h2><p class="sub">التحويل يدوي من تطبيقك أو محفظتك إلى الرقم المعلن أدناه.</p>
+<div class="methods">
+<button class="method" data-method="InstaPay">InstaPay<small>تحويل من التطبيق إلى الرقم المعلن</small></button>
+<button class="method" data-method="فودافون كاش">فودافون كاش<small>تحويل من محفظة فودافون كاش</small></button>
+</div>
+<div class="recipient"><span>رقم المستلم</span><strong class="phone-number" dir="ltr">+201026679987</strong><button class="btn soft" onclick="copyNumber()">نسخ الرقم</button></div>
+<div class="wizard-actions"><button class="btn outline" onclick="nextStep(1)">رجوع</button><button class="btn primary" onclick="nextStep(3)">متابعة</button></div>
+</div>
+
+<div id="donateStep3" class="hidden">
+<h2>بيانات التحويل</h2>
+<p class="sub">المبلغ: <b id="chosenAmount"></b> — الوسيلة: <b id="chosenMethod"></b></p>
+<div class="recipient"><span>حوّل إلى الرقم</span><strong class="phone-number" dir="ltr">+201026679987</strong><button class="btn soft" onclick="copyNumber()">نسخ الرقم</button></div>
+<div class="notice"><b>مهم:</b> هذا تحويل يدوي منك إلى الرقم المعلن، وليس دفعًا عبر بوابة إلكترونية. لا يُحتسب التبرّع في إجمالي الحملة إلا بعد أن تتحقق الإدارة من إشعار التحويل. احتفظ بإشعار التحويل لديك.</div>
+<div class="field"><label>الرقم المرجعي للتحويل (اختياري)</label><input id="transferRef" maxlength="60" placeholder="مثال: رقم العملية في التطبيق"></div>
+<div class="field"><label>رسالة لصاحب الحالة (اختياري)</label><input id="donorNote" maxlength="120" placeholder="كلمة طيبة أو ملاحظة"></div>
+<div class="wizard-actions"><button class="btn outline" onclick="nextStep(2)">رجوع</button><button class="btn primary" onclick="nextStep(4)">تأكيد نية التبرّع</button></div>
+</div>
+
+<div id="donateStep4" class="hidden">
+<div class="success"><div class="symbol">♡</div><h2>شكرًا لاهتمامك ومشاركتك</h2><p>سُجّلت نية تبرّعك بانتظار التحقق. إن لم تكن حوّلت المبلغ بعد، فحوّل الآن إلى الرقم المعلن عبر الوسيلة التي اخترتها.</p>
+<div class="panel" style="text-align:right">
+<div class="money-row"><span>الحالة</span><b id="receiptCase"></b></div>
+<div class="money-row"><span>المبلغ</span><b id="receiptAmount"></b></div>
+<div class="money-row"><span>وسيلة التحويل</span><b id="receiptMethod"></b></div>
+<div class="money-row"><span>الحالة الحالية</span><b style="color:#8a6b2c">بانتظار التحقق من إشعار التحويل</b></div>
+</div>
+<div class="notice" style="text-align:right">احتفظ بإشعار التحويل الذي يصلك من التطبيق أو المحفظة؛ هو الإثبات الوحيد المعتمد لدى الإدارة.</div>
+<button class="btn primary" style="margin-top:18px" onclick="go('home')">العودة إلى الرئيسية</button></div>
+</div>
+
+</div></div></div>
+
+<div id="transparency" class="page">
+<div class="page-title"><div class="container"><h1>الشفافية وحماية المتبرّعين</h1><p>الثقة ليست شعارًا؛ إنها إجراءات قابلة للتحقق.</p></div></div>
+<section><div class="container narrow">
+<div class="panel">
+<h2 style="color:var(--green)">بيانات الحملة</h2>
+<div class="info-row"><span>الجهة المسؤولة</span><b id="ownerName">أثر الخير</b></div>
+<div class="info-row hidden" id="licenseRow"><span>رقم التصريح أو المعرف الرسمي</span><b id="licenseNo"></b></div>
+<div class="info-row"><span>رقم التحصيل</span><b class="phone-number" dir="ltr">+201026679987</b></div>
+<div class="info-row"><span>وسائل التحويل</span><b class="method-labels">InstaPay — فودافون كاش</b></div>
+<div id="proofBox" class="proof-box hidden"><h3>إثبات ملكية رقم التحصيل</h3><p id="proofNote"></p><img id="proofImage" alt="إثبات ملكية رقم التحصيل"></div>
+<div class="notice"><b>تنويه للمتبرّعين:</b> التحويل يدوي إلى رقم معلن، ولا تُصدَر عبر هذا الموقع فواتير أو إيصالات دفع إلكترونية. احتفظ بإشعار التحويل، وتأكد من الجهة المسؤولة قبل الإدلاء بأي بيانات شخصية. تُنظَّم التبرعات الخيرية قانونيًا، ويجب أن تُعرض بيانات الجهة المعتمدة بوضوح.</div>
+</div>
+<div class="panel" style="margin-top:18px">
+<h2 style="color:var(--green)">قواعد نعمل بها</h2>
+<ul>
+<li>تُنشر الحالة بعد مراجعة وصفها وتحديد احتياجها بدقة واحترام خصوصية أصحابها.</li>
+<li>يُوضَّح الهدف المالي وآلية احتسابه لكل حالة قبل التبرّع.</li>
+<li>رقم التحصيل معلن، ومع إثبات ملكيته في هذه الصفحة.</li>
+<li>تُسجَّل نية التبرّع عند اختيار المبلغ والوسيلة، ولا يُحتسب المبلغ إلا بعد التحقق من إشعار التحويل.</li>
+<li>لا تُعرض بيانات المتبرّعين للعامة، ولا تُستخدم رسائلهم خارج الحملة.</li>
+<li>يُراجع إجمالي المحصَّل دوريًا ويُحدَّث بعد كل تحقق.</li>
+</ul>
+</div>
+</div></section>
+</div>
+
+<div id="about" class="page">
+<div class="page-title"><div class="container"><h1>عن أثر الخير</h1><p>فكرة تهدف إلى تسهيل الوصول إلى فرص المساعدة الإنسانية.</p></div></div>
+<section><div class="container narrow"><div class="panel">
+<h2 style="color:var(--green)">رسالتنا</h2>
+<p>أن نجعل الوصول إلى الحالات الإنسانية أكثر وضوحًا، وأن نساعد الناس على فهم الاحتياج قبل التبرّع، مع احترام كرامة وخصوصية كل إنسان.</p>
+<p>تُدار هذه الحملة عبر صفحتها العامة ولوحة إدارة محمية بتسجيل الدخول. تُحدَّث الحالات والمبالغ من قِبل الإدارة، ويُعتمد كل تبرّع بعد التحقق من إشعار التحويل الخاص به.</p>
+<div class="info-row"><span>للتواصل والإدارة</span><b class="phone-number" dir="ltr">+201026679987</b></div>
+</div></div></section>
+</div>
+
+</main>
+
+<footer class="footer"><div class="container">
+<div class="footer-grid">
+<div><div class="brand" style="color:white"><span class="brandmark">♡</span> أثر الخير</div><p>حملة إنسانية تهدف إلى عرض تجربة واضحة تحترم الإنسان وتضع الشفافية أولًا.</p></div>
+<div><h3>روابط</h3><ul><li><a href="#" onclick="go('home');return false">الرئيسية</a></li><li><a href="#cases" onclick="go('home');return false">الحالات</a></li><li><a href="#" onclick="go('transparency');return false">الشفافية</a></li><li><a href="#" onclick="go('about');return false">عن الحملة</a></li><li><a href="#" onclick="openLogin();return false">دخول الإدارة</a></li></ul></div>
+<div><h3>التبرّع</h3><p>InstaPay أو فودافون كاش إلى <b class="phone-number" dir="ltr">+201026679987</b>. يحتفظ المتبرّع بإشعار التحويل، ويُعتمد التبرّع بعد التحقق.</p></div>
+</div>
+<div class="footer-bottom">© 2026 أثر الخير — جميع الحالات والمبالغ تُعرض حسب بيانات الحملة المعلنة.</div>
+</div></footer>
+
+<div id="loginModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="تسجيل الدخول للوحة الإدارة">
+<div class="modal-backdrop" onclick="closeLogin()"></div>
+<div class="modal-card">
+<button class="modal-close" onclick="closeLogin()" aria-label="إغلاق">×</button>
+<span class="eyebrow">CAMPAIGN ADMIN</span>
+<h2>دخول لوحة الإدارة</h2>
+<p>استخدم حساب المدير الذي أنشأته في Supabase. لا يوجد تسجيل عام من هذه الصفحة.</p>
+<form id="publicLoginForm">
+<div class="field"><label>البريد الإلكتروني</label><input id="loginEmail" type="email" required autocomplete="username"></div>
+<div class="field"><label>كلمة المرور</label><input id="loginPassword" type="password" required autocomplete="current-password"></div>
+<p id="loginError" class="admin-message"></p>
+<div class="modal-actions"><button type="button" class="btn outline" onclick="closeLogin()">إلغاء</button><button type="submit" class="btn primary" id="loginSubmit">تسجيل الدخول</button></div>
+</form>
+<p class="modal-hint"><a href="admin.html">افتح لوحة الإدارة مباشرة ↗</a></p>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+</body>
+</html>

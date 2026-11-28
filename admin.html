@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة إدارة أثر الخير</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="admin.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script defer src="admin.js"></script>
+</head>
+<body class="admin-body">
+
+<header class="admin-header"><div class="container admin-header-inner">
+<a class="brand" href="index.html"><span class="brandmark">♡</span><span><b>أثر الخير</b><small>لوحة إدارة الحملة</small></span></a>
+<a href="index.html" class="outline-btn">عرض الحملة ↗</a>
+</div></header>
+
+<main class="admin-main">
+<section id="loginPanel" class="admin-panel login-panel">
+<span class="eyebrow">CAMPAIGN ADMIN</span><h1>مرحبًا بعودتك</h1>
+<p>سجّل الدخول بحساب المدير لإدارة الحالات والتبرّعات.</p>
+<form id="loginForm">
+<label>البريد الإلكتروني<input id="email" type="email" required autocomplete="username"></label>
+<label>كلمة المرور<input id="password" type="password" required autocomplete="current-password"></label>
+<button class="btn primary full" type="submit">تسجيل الدخول</button>
+</form>
+<p id="loginMessage" class="admin-message"></p>
+<small>تُنشأ حسابات المدير يدويًا من لوحة Supabase، ولا يوجد تسجيل عام من هذه الصفحة.</small>
+</section>
+
+<section id="dashboard" hidden>
+<div class="dashboard-heading">
+<div><span class="eyebrow">CAMPAIGN CONTROL</span><h1>إدارة حملة أثر الخير</h1><p>أضف الحالات، راجع التبرّعات، وحدّث بيانات الحملة.</p></div>
+<button id="logoutBtn" class="outline-btn">تسجيل الخروج</button>
+</div>
+
+<div class="admin-stats">
+<div><small>إجمالي الحالات</small><b id="statCases">0</b></div>
+<div><small>الحالات المنشورة</small><b id="statActive">0</b></div>
+<div><small>إجمالي المحصَّل</small><b id="statRaised">0</b></div>
+<div><small>تبرّعات بانتظار التحقق</small><b id="statPending">0</b></div>
+</div>
+
+<div class="admin-tabs">
+<button class="tab active" data-tab="casesTab">الحالات</button>
+<button class="tab" data-tab="donationsTab">التبرّعات</button>
+<button class="tab" data-tab="settingsTab">إعدادات الحملة</button>
+</div>
+
+<div id="casesTab" class="tab-panel">
+<div class="admin-layout">
+<section class="admin-panel">
+<div class="panel-title"><h2 id="formTitle">إضافة حالة جديدة</h2><span class="eyebrow">CASE FORM</span></div>
+<form id="caseForm">
+<input type="hidden" id="caseId">
+<label>عنوان الحالة<input id="title" required maxlength="140" placeholder="مثال: دعم أسرة متضررة"></label>
+<div class="form-grid">
+<label>التصنيف<select id="category"><option>علاج</option><option>إغاثة</option><option>حوادث</option><option>أسر</option></select></label>
+<label>المبلغ المستهدف بالجنيه<input id="goal" type="number" min="1" step="0.01" required></label>
+</div>
+<div class="form-grid">
+<label>المبلغ المحصَّل بالجنيه<input id="raised" type="number" min="0" step="0.01" value="0" readonly><small>يزداد تلقائيًا عند اعتماد التبرعات الموثّقة.</small></label>
+<label>الرمز<select id="icon"><option>♡</option><option>✚</option><option>⌂</option><option>☼</option><option>＋</option><option>✦</option></select></label>
+</div>
+<div class="form-grid">
+<label>لون البطاقة<select id="style"><option value="family">أزرق</option><option value="medical">أخضر طبي</option><option value="relief">بني إغاثة</option><option value="fire">طيني حوادث</option><option value="food">أخضر غذاء</option></select></label>
+<label>الحالة<select id="active"><option value="true">منشورة</option><option value="false">مخفية</option></select></label>
+</div>
+<label>وصف الحالة<textarea id="description" rows="3" placeholder="اكتب وصفًا واضحًا يحترم خصوصية صاحب الحالة"></textarea></label>
+<label>كيف يمكن المساعدة؟<textarea id="need" rows="2" placeholder="بيان الاحتياج وآلية الصرف"></textarea></label>
+<div class="form-grid">
+<label>رابط صورة الحالة (اختياري)<input id="imageUrl" type="url" placeholder="https://... أو يُملأ تلقائيًا عند الرفع"></label>
+<label>رفع صورة الحالة (JPG / PNG / WEBP، حتى 5 ميجابايت)<input id="caseImageFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+</div>
+<div id="caseImagePreview" class="media-preview">لا توجد صورة مرفقة للحالة</div>
+<div class="form-grid">
+<label>رابط فيديو قصير (اختياري — حتى 60 ثانية)<input id="videoUrl" type="url" placeholder="https://...mp4 أو يُملأ تلقائيًا عند الرفع"></label>
+<label>رفع فيديو قصير جدًا (أقصى مدة 60 ثانية، حتى 25 ميجابايت)<input id="caseVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+</div>
+<div id="caseVideoPreview" class="media-preview">لا يوجد فيديو قصير مرفق للحالة (الحد الأقصى 60 ثانية)</div>
+<div class="form-actions"><button class="btn primary" type="submit" id="saveBtn">حفظ الحالة</button><button class="outline-btn" type="button" id="resetBtn">تفريغ الحقول</button></div>
+<p id="formMessage" class="admin-message"></p>
+</form>
+</section>
+<section class="admin-panel">
+<div class="panel-title"><h2>قائمة الحالات</h2><span class="eyebrow">CASES</span></div>
+<input id="adminSearch" class="admin-search" placeholder="ابحث باسم الحالة...">
+<div id="adminCases" class="admin-list"></div>
+</section>
+</div>
+</div>
+
+<div id="donationsTab" class="tab-panel hidden">
+<section class="admin-panel">
+<div class="panel-title"><h2>التبرّعات المسجَّلة</h2><span class="eyebrow">DONATIONS</span></div>
+<div class="notice" style="margin-top:0">تظهر هنا نوايا التبرّع التي يسجّلها الزائر. لا تُحتسب في إجمالي الحملة إلا بعد التحقق من إشعار التحويل الذي يصلك على الرقم <b dir="ltr">+201026679987</b>.</div>
+<div class="donation-filter">
+<button class="filter active" data-status="pending">بانتظار التحقق</button>
+<button class="filter" data-status="verified">موثّقة</button>
+<button class="filter" data-status="rejected">مرفوضة</button>
+<button class="filter" data-status="all">الكل</button>
+</div>
+<div id="donationList" class="admin-list"></div>
+</section>
+</div>
+
+<div id="settingsTab" class="tab-panel hidden">
+<section class="admin-panel">
+<div class="panel-title"><h2>بيانات الحملة الظاهرة للزائر</h2><span class="eyebrow">SETTINGS</span></div>
+<form id="settingsForm">
+<label>اسم الجهة المسؤولة<input id="ownerNameInput" maxlength="120"></label>
+<label>رقم التصريح أو المعرف الرسمي (إن وُجد)<input id="licenseInput" maxlength="120" placeholder="اتركه فارغًا إن لم يكن هناك رقم"></label>
+<label>ملاحظة إثبات ملكية رقم التحصيل<textarea id="proofNoteInput" rows="2" placeholder="مثال: إثبات ملكية الرقم لدى صاحب الحملة بتاريخ ..."></textarea></label>
+<label>صورة الإثبات (JPG / PNG / WEBP، حتى 5 ميجابايت)<input id="proofFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<div id="proofPreview" class="image-preview">لا توجد صورة مرفقة</div>
+<div class="form-actions"><button class="btn primary" type="submit" id="saveSettingsBtn">حفظ بيانات الحملة</button></div>
+<p id="settingsMessage" class="admin-message"></p>
+</form>
+</section>
+</div>
+</section>
+</main>
+<div id="adminToast" class="toast"></div>
+</body>
+</html>
