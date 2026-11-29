@@ -8,28 +8,38 @@
   const statusLabel = { pending:"بانتظار التحقق", verified:"موثّقة", rejected:"مرفوضة" };
   let cases = [], donations = [], donationStatus = "pending", proofUrl = "";
 
-  const MAX_VIDEO_SEC = Number(cfg.MAX_CASE_VIDEO_SECONDS || 60);
-  const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+  const MAX_VIDEO_BYTES = Number(cfg.MAX_CASE_VIDEO_BYTES || (250 * 1024 * 1024));
   let currentImageUrl = "", currentVideoUrl = "";
 
-  function checkVideoDuration(file){
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const vid = document.createElement("video");
-      vid.preload = "metadata";
-      vid.onloadedmetadata = () => {
-        const dur = Number(vid.duration || 0);
-        URL.revokeObjectURL(url);
-        if (!dur || !isFinite(dur)) return reject(new Error("تعذر قراءة مدة الفيديو، تأكد من صلاحية الملف"));
-        if (dur > MAX_VIDEO_SEC) return reject(new Error(`مدة الفيديو (${Math.round(dur)} ثانية) تتجاوز الحد الأقصى المسموح وهو ${MAX_VIDEO_SEC} ثانية`));
-        resolve(dur);
-      };
-      vid.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("تعذر تحميل ملف الفيديو للتحقق من مدته"));
-      };
-      vid.src = url;
+  function inspectVideoDuration(file){
+    return new Promise((resolve) => {
+      try {
+        const url = URL.createObjectURL(file);
+        const vid = document.createElement("video");
+        vid.preload = "metadata";
+        const cleanupAndResolve = (val) => {
+          URL.revokeObjectURL(url);
+          resolve(val);
+        };
+        vid.onloadedmetadata = () => cleanupAndResolve(Number(vid.duration || 0) || null);
+        vid.onerror = () => cleanupAndResolve(null);
+        vid.src = url;
+        setTimeout(() => cleanupAndResolve(null), 2500);
+      } catch (_) {
+        resolve(null);
+      }
     });
+  }
+
+  function formatDurationLabel(sec){
+    if (!sec || !isFinite(sec) || sec <= 0) return "أي مدة";
+    const total = Math.round(sec);
+    const hrs = Math.floor(total / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (hrs > 0) return `${hrs}س ${mins}د ${secs}ث`;
+    if (mins > 0) return `${mins}د ${secs}ث`;
+    return `${secs}ث`;
   }
 
   function renderCaseMediaPreviews(imgUrl, vidUrl){
@@ -42,8 +52,8 @@
     }
     if (vidBox) {
       vidBox.innerHTML = vidUrl
-        ? `<div>معاينة الفيديو القصير (حتى ${MAX_VIDEO_SEC} ثانية)</div><video src="${safe(vidUrl)}" controls playsinline preload="metadata"></video>`
-        : `لا يوجد فيديو قصير مرفق للحالة (الحد الأقصى ${MAX_VIDEO_SEC} ثانية)`;
+        ? `<div>معاينة الفيديو (يدعم أي مدة دون قيود)</div><video src="${safe(vidUrl)}" controls playsinline preload="metadata"></video>`
+        : "لا يوجد فيديو مرفق للحالة (يدعم أي مدة دون قيود)";
     }
   }
 
@@ -54,8 +64,7 @@
       if (file.size > 5 * 1024 * 1024) throw new Error("حجم صورة الحالة يجب ألا يتجاوز 5 ميجابايت");
     } else {
       if (!["video/mp4","video/webm","video/quicktime"].includes(file.type)) throw new Error("صيغة الفيديو يجب أن تكون MP4 أو WEBM أو MOV");
-      if (file.size > MAX_VIDEO_BYTES) throw new Error("حجم الفيديو يجب ألا يتجاوز 25 ميجابايت");
-      await checkVideoDuration(file);
+      if (MAX_VIDEO_BYTES > 0 && file.size > MAX_VIDEO_BYTES) throw new Error(`حجم الفيديو يجب ألا يتجاوز ${Math.round(MAX_VIDEO_BYTES / (1024 * 1024))} ميجابايت`);
     }
     const ext = (file.name.split(".").pop() || (kind === "image" ? "jpg" : "mp4")).toLowerCase().replace(/[^a-z0-9]/g, "");
     const path = `cases/${kind}-${Date.now()}-${crypto.randomUUID()}.${ext}`;
@@ -272,14 +281,15 @@
   if ($("caseVideoFile")) {
     $("caseVideoFile").addEventListener("change", async e => {
       const f = e.target.files[0]; if (!f) return;
-      try {
-        const dur = await checkVideoDuration(f);
-        $("caseVideoPreview").innerHTML = `<div>فيديو صالح (${Math.round(dur)} ثانية / الحد ${MAX_VIDEO_SEC} ثانية)</div><video src="${URL.createObjectURL(f)}" controls playsinline></video>`;
-      } catch (err) {
+      if (MAX_VIDEO_BYTES > 0 && f.size > MAX_VIDEO_BYTES) {
+        const msg = `حجم الفيديو يتجاوز الحد المسموح (${Math.round(MAX_VIDEO_BYTES / (1024 * 1024))} ميجابايت)`;
         e.target.value = "";
-        $("caseVideoPreview").innerHTML = `<span style="color:#a94338">${safe(err.message)}</span>`;
-        toast(err.message);
+        $("caseVideoPreview").innerHTML = `<span style="color:#a94338">${safe(msg)}</span>`;
+        toast(msg);
+        return;
       }
+      const dur = await inspectVideoDuration(f);
+      $("caseVideoPreview").innerHTML = `<div>فيديو جاهز بأي مدة (المدة: ${safe(formatDurationLabel(dur))})</div><video src="${URL.createObjectURL(f)}" controls playsinline preload="metadata"></video>`;
     });
   }
   if ($("videoUrl")) {

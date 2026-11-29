@@ -1,0 +1,3 @@
+تحديث الإصدار V007 لحملة "أثر الخير":
+- إزالة حد الـ 60 ثانية من حقول ومعاينات وتشغيل الفيديو في admin.html و admin.js و app.js و index.html ليقبل الفيديوهات بأي مدة دون قيود زمنية.
+- تخصيص جلب تقارير واحتياجات قطاع غزة والحالات الطبية والإنسانية في scripts/sync_humanitarian_cases.py مع دعم ReliefWeb API v2 و UNRWA و OCHA و WHO و WHO EMRO و UNHCR و IFRC.

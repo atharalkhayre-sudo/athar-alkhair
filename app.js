@@ -4,7 +4,7 @@ const db = (window.supabase && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY)
   : null;
 const PHONE = cfg.PHONE || "+201026679987";
 const METHODS = Array.isArray(cfg.METHODS) ? cfg.METHODS : ["InstaPay", "فودافون كاش"];
-const MAX_VIDEO_SEC = Number(cfg.MAX_CASE_VIDEO_SECONDS || 60);
+const UNLIMITED_VIDEO_DURATION = true;
 const $ = id => document.getElementById(id);
 
 let cases = [], activeCase = null, amount = 0, method = "", currentCat = "الكل", setupMode = false;
@@ -56,7 +56,7 @@ function go(id){
 function renderCardMedia(c){
   const hasImg = !!(c.image_url && String(c.image_url).trim());
   const hasVid = !!(c.video_url && String(c.video_url).trim());
-  const badge = hasVid ? '<span class="media-badge">▶ فيديو قصير (حتى 60ث)</span>' : (hasImg ? '<span class="media-badge">🖼 صورة</span>' : '');
+  const badge = hasVid ? '<span class="media-badge">▶ فيديو (أي مدة)</span>' : (hasImg ? '<span class="media-badge">🖼 صورة</span>' : '');
   if (hasImg) {
     return `${badge}<img src="${esc(c.image_url)}" alt="${esc(c.title)}" loading="lazy">`;
   }
@@ -116,11 +116,15 @@ function showDetail(id){
     if (hasVid) {
       vidBox.classList.remove("hidden");
       vidEl.src = activeCase.video_url;
+      $("detailVideoNote").textContent = "مقطع فيديو مرفق للحالة (يدعم أي مدة دون قيود)";
       vidEl.onloadedmetadata = () => {
-        if (vidEl.duration && vidEl.duration > MAX_VIDEO_SEC + 1) {
-          $("detailVideoNote").textContent = `مقطع توضيحي للحالة (مدة المقطع ${Math.round(vidEl.duration)} ثانية — يُفضّل ألا يتجاوز ${MAX_VIDEO_SEC} ثانية)`;
-        } else {
-          $("detailVideoNote").textContent = `مقطع فيديو قصير مرفق للحالة (حتى ${MAX_VIDEO_SEC} ثانية)`;
+        if (vidEl.duration && isFinite(vidEl.duration)) {
+          const total = Math.round(vidEl.duration);
+          const hrs = Math.floor(total / 3600);
+          const mins = Math.floor((total % 3600) / 60);
+          const secs = total % 60;
+          const durStr = hrs > 0 ? `${hrs}س ${mins}د ${secs}ث` : (mins > 0 ? `${mins}د ${secs}ث` : `${secs}ث`);
+          $("detailVideoNote").textContent = `مقطع فيديو مرفق للحالة (المدة الكاملة: ${durStr} — يدعم أي مدة)`;
         }
       };
     } else {
