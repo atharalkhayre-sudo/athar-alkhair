@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 سكربت تحديث تلقائي لحالات حملة "أثر الخير" في Supabase كل 30 دقيقة
-مع تخصيص تقارير واحتياجات غزة والحالات الإنسانية والطبية من ReliefWeb والمصادر الرسمية.
+مع تخصيص تقارير واحتياجات غزة والحالات الطبية والإنسانية من ReliefWeb وUNRWA وOCHA وWHO/EMRO وUNHCR وIFRC.
 """
 
 import os
@@ -12,6 +12,17 @@ import urllib.request
 import urllib.parse
 import urllib.error
 import xml.etree.ElementTree as ET
+
+
+OFFICIAL_RSS_FEEDS = [
+    ("https://reliefweb.int/updates/rss.xml", "ReliefWeb"),
+    ("https://www.unrwa.org/rss.xml", "UNRWA"),
+    ("https://www.unocha.org/rss.xml", "OCHA"),
+    ("https://www.who.int/rss-feeds/news-releases.xml", "WHO"),
+    ("https://www.emro.who.int/index.php?format=feed&type=rss", "WHO EMRO"),
+    ("https://www.unhcr.org/rss/news.xml", "UNHCR"),
+    ("https://www.ifrc.org/rss.xml", "IFRC"),
+]
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -34,13 +45,18 @@ def is_egypt_text(text: str) -> bool:
     return any(k in t for k in ["egypt", "مصر", "cairo", "القاهرة", "57357", "5757"])
 
 
-def classify_case(title: str, body: str) -> tuple[str, str, str]:
-    text = f"{title} {body}".lower()
-    if any(k in text for k in [
+def is_medical_text(text: str) -> bool:
+    t = (text or "").lower()
+    return any(k in t for k in [
         "cancer", "oncology", "tumor", "child", "infant", "health", "medical",
         "hospital", "disease", "cholera", "outbreak", "medicine", "clinic", "patient",
         "سرطان", "أورام", "علاج", "طفل", "صحة", "مستشفى", "57357", "5757"
-    ]):
+    ])
+
+
+def classify_case(title: str, body: str) -> tuple[str, str, str]:
+    text = f"{title} {body}".lower()
+    if is_medical_text(text):
         return ("علاج", "✚", "medical")
     if any(k in text for k in [
         "destroyed", "demolished", "home", "house", "shelter", "fire", "earthquake",
@@ -67,7 +83,7 @@ def post_json(url: str, payload: dict, appname: str) -> dict:
         data=body,
         method="POST",
         headers={
-            "User-Agent": f"{appname}/2.0",
+            "User-Agent": f"{appname}/2.1",
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
@@ -142,21 +158,33 @@ def fetch_reliefweb_general_v2(appname: str, limit: int = 3) -> list[dict]:
     return results
 
 
-def fetch_official_rss(rss_url: str, source_label: str, appname: str, limit: int = 3, gaza_only: bool = False) -> list[dict]:
-    req = urllib.request.Request(rss_url, headers={"User-Agent": f"{appname}/2.0"})
+def fetch_official_rss(
+    rss_url: str,
+    source_label: str,
+    appname: str,
+    limit: int = 3,
+    gaza_only: bool = False,
+    medical_only: bool = False,
+) -> list[dict]:
+    req = urllib.request.Request(rss_url, headers={"User-Agent": f"{appname}/2.1"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         xml_data = resp.read()
     root = ET.fromstring(xml_data)
     results = []
-    for item in root.findall("./channel/item"):
+    for item in root.findall(".//item"):
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
         desc = (item.findtext("description") or "").strip()
         if not title:
             continue
-        gaza_hit = is_gaza_text(f"{title} {desc}")
-        egypt_hit = is_egypt_text(f"{title} {desc}")
+        combined_txt = f"{title} {desc}"
+        gaza_hit = is_gaza_text(combined_txt)
+        egypt_hit = is_egypt_text(combined_txt)
+        medical_hit = is_medical_text(combined_txt)
+
         if gaza_only and not gaza_hit:
+            continue
+        if medical_only and not (medical_hit or "WHO" in source_label):
             continue
 
         img_url = ""
@@ -201,16 +229,18 @@ def fetch_gaza_and_humanitarian_updates(appname: str, limit: int = 6) -> list[di
     try:
         gaza_items.extend(fetch_reliefweb_gaza_v2(appname=appname, limit=gaza_quota))
     except Exception as e:
-        print(f"ملاحظة حول بحث غزة في ReliefWeb API v2 ({e})، جارٍ المحاولة عبر RSS...")
+        print(f"ملاحظة حول بحث غزة في ReliefWeb API v2 ({e})، جارٍ المحاولة عبر التغذيات الرسمية...")
 
     if len(gaza_items) < gaza_quota:
-        for feed_url, label in [
-            ("https://reliefweb.int/updates/rss.xml", "ReliefWeb"),
-            ("https://www.unrwa.org/rss.xml", "UNRWA"),
-            ("https://www.unocha.org/rss.xml", "OCHA"),
-        ]:
+        for feed_url, label in OFFICIAL_RSS_FEEDS:
             try:
-                got = fetch_official_rss(feed_url, label, appname=appname, limit=gaza_quota - len(gaza_items), gaza_only=True)
+                got = fetch_official_rss(
+                    feed_url,
+                    label,
+                    appname=appname,
+                    limit=gaza_quota - len(gaza_items),
+                    gaza_only=True,
+                )
                 gaza_items.extend(got)
                 if len(gaza_items) >= gaza_quota:
                     break
@@ -221,16 +251,29 @@ def fetch_gaza_and_humanitarian_updates(appname: str, limit: int = 6) -> list[di
     try:
         general_items.extend(fetch_reliefweb_general_v2(appname=appname, limit=general_quota))
     except Exception as e:
-        print(f"ملاحظة حول التقارير العامة في ReliefWeb API v2 ({e})، جارٍ استخدام RSS...")
-        try:
-            general_items.extend(fetch_official_rss("https://reliefweb.int/updates/rss.xml", "ReliefWeb", appname=appname, limit=general_quota, gaza_only=False))
-        except Exception as rss_err:
-            print(f"تعذر جلب التقارير العامة عبر RSS ({rss_err}).")
+        print(f"ملاحظة حول التقارير العامة في ReliefWeb API v2 ({e})، جارٍ استخدام المصادر البديلة...")
+
+    if len(general_items) < general_quota:
+        for feed_url, label in OFFICIAL_RSS_FEEDS:
+            if len(general_items) >= general_quota:
+                break
+            try:
+                got = fetch_official_rss(
+                    feed_url,
+                    label,
+                    appname=appname,
+                    limit=general_quota - len(general_items),
+                    gaza_only=False,
+                    medical_only=("WHO" in label),
+                )
+                general_items.extend(got)
+            except Exception as rss_err:
+                print(f"تعذر جلب التحديثات من {label} ({rss_err}).")
 
     combined = gaza_items + general_items
     if not combined:
         raise RuntimeError("تعذر الوصول إلى أي مصدر رسمي في هذه الدورة")
-    print(f"تم تجهيز {len(gaza_items)} تقرير/احتياج خاص بقطاع غزة و {len(general_items)} حالة/تقرير إنساني إضافي.")
+    print(f"تم تجهيز {len(gaza_items)} تقرير/احتياج خاص بقطاع غزة و {len(general_items)} حالة/تقرير إنساني أو طبي إضافي.")
     return combined[:limit]
 
 
