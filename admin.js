@@ -64,7 +64,6 @@
     return db.storage.from("campaign-media").getPublicUrl(path).data.publicUrl;
   }
 
-
   function message(id, text, ok = false){ const el = $(id); el.textContent = text; el.style.color = ok ? "#216c45" : "#a94338"; }
   function toast(t){ const el = $("adminToast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2400); }
   function fmtDate(d){ return d ? new Date(d).toLocaleString("ar-EG") : "—"; }
@@ -171,7 +170,6 @@
   async function showDashboard(){
     if (dashboardCheck || !db) return;
     dashboardCheck = true;
-    // لا تظهر لوحة الإدارة إلا بعد التحقق من جدول صلاحيات المدير.
     $("loginPanel").hidden = false; $("dashboard").hidden = true;
     const { data:{ session }, error:sessionError } = await db.auth.getSession();
     if (sessionError) { dashboardCheck = false; return message("loginMessage", "تعذر التحقق من جلسة الدخول."); }
@@ -216,7 +214,6 @@
         active:$("active").value === "true"
       };
       if (!payload.title || !(payload.goal > 0)) throw new Error("أدخل عنوانًا وهدفًا صحيحًا");
-      // لا نسمح بتعديل إجمالي التحصيل يدويًا من النموذج؛ يزداد فقط عبر verify_donation.
       const res = id ? await db.from("campaign_cases").update(payload).eq("id", id)
                      : await db.from("campaign_cases").insert({ ...payload, raised:0 });
       if (res.error) throw res.error;
@@ -261,7 +258,6 @@
     await refresh(); toast(ok ? "تم اعتماد التبرّع وإضافته إلى الحالة" : "تم رفض التبرّع");
   });
 
-  
   if ($("caseImageFile")) {
     $("caseImageFile").addEventListener("change", e => {
       const f = e.target.files[0]; if (!f) return;

@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """
-سكربت تحديث شبه آلي لحالات حملة "أثر الخير" في Supabase من مصدر إنساني رسمي (ReliefWeb API v2 + RSS Fallback).
+سكربت تحديث تلقائي لحالات حملة "أثر الخير" في Supabase كل 30 دقيقة من ReliefWeb والمصادر الرسمية.
+يُشغَّل عبر GitHub Actions (.github/workflows/sync-cases.yml) أو يدويًا:
+  - SUPABASE_URL
+  - SUPABASE_SERVICE_ROLE_KEY
+  - RELIEFWEB_APPNAME
+  - CASE_LIMIT (الافتراضي: "5")
+  - AUTO_PUBLISH ("true" لنشر الحالة مباشرة active=true، أو "false" لإضافتها كمسودة active=false)
+  - DRY_RUN ("true" للمعاينة فقط دون إدخال في قاعدة البيانات)
 """
 
 import os
 import sys
 import json
+import re
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -21,13 +29,13 @@ def env_bool(name: str, default: bool = False) -> bool:
 
 def classify_case(title: str, body: str) -> tuple[str, str, str]:
     text = f"{title} {body}".lower()
-    if any(k in text for k in ["health", "medical", "hospital", "disease", "cholera", "outbreak", "medicine", "clinic"]):
+    if any(k in text for k in ["child", "infant", "health", "medical", "hospital", "disease", "cholera", "outbreak", "medicine", "clinic", "patient", "علاج", "طفل", "صحة", "مستشفى"]):
         return ("علاج", "✚", "medical")
-    if any(k in text for k in ["fire", "earthquake", "storm", "typhoon", "cyclone", "accident", "volcano", "landslide"]):
+    if any(k in text for k in ["destroyed", "demolished", "home", "house", "shelter", "fire", "earthquake", "storm", "typhoon", "cyclone", "accident", "volcano", "landslide", "منزل", "مهدّم", "حريق", "زلزال"]):
         return ("حوادث", "⌂", "fire")
-    if any(k in text for k in ["food", "famine", "nutrition", "hunger", "agriculture", "harvest"]):
+    if any(k in text for k in ["food", "famine", "nutrition", "hunger", "agriculture", "harvest", "flour", "bread", "غذاء", "جوع", "تغذية", "إغاثة"]):
         return ("إغاثة", "＋", "food")
-    if any(k in text for k in ["shelter", "displacement", "displaced", "refugee", "flood", "emergency", "relief"]):
+    if any(k in text for k in ["displacement", "displaced", "refugee", "flood", "emergency", "relief", "gaza", "غزة", "نزوح"]):
         return ("إغاثة", "♡", "relief")
     return ("أسر", "☼", "family")
 
@@ -53,6 +61,7 @@ def fetch_reliefweb_v2(appname: str, limit: int = 5) -> list[dict]:
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
+
     results = []
     for item in payload.get("data", []):
         fields = item.get("fields", {})
@@ -66,12 +75,12 @@ def fetch_reliefweb_v2(appname: str, limit: int = 5) -> list[dict]:
             "url": fields.get("url", ""),
             "region": "، ".join(countries[:2]) if countries else "مناطق متأثرة",
             "source": " / ".join(sources[:2]) if sources else "تقارير إنسانية دولية",
+            "image_url": "",
         })
     return results
 
 
-def fetch_reliefweb_rss(appname: str, limit: int = 5) -> list[dict]:
-    rss_url = "https://reliefweb.int/updates/rss.xml"
+def fetch_official_rss(rss_url: str, source_label: str, appname: str, limit: int = 5) -> list[dict]:
     req = urllib.request.Request(rss_url, headers={"User-Agent": f"{appname}/2.0"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         xml_data = resp.read()
@@ -80,36 +89,79 @@ def fetch_reliefweb_rss(appname: str, limit: int = 5) -> list[dict]:
     for item in root.findall("./channel/item")[:limit]:
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
+        desc = (item.findtext("description") or "").strip()
         if not title:
             continue
-        region = title.split(":", 1)[0].strip() if ":" in title else "مناطق متأثرة"
+        img_url = ""
+        for elem in item.iter():
+            tag = elem.tag.split("}")[-1].lower()
+            if tag in ("content", "thumbnail", "enclosure"):
+                candidate = (elem.attrib.get("url") or "").strip()
+                mime = (elem.attrib.get("type") or "").lower()
+                if candidate and (mime.startswith("image/") or re.search(r"\.(jpe?g|png|webp)(\?|$)", candidate, re.I)):
+                    img_url = candidate
+                    break
+        if not img_url and desc:
+            m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', desc, re.I)
+            if m:
+                img_url = m.group(1).strip()
+
+        region = "غزة والمناطق المتأثرة" if ("gaza" in f"{title} {desc}".lower() or "غزة" in f"{title} {desc}") else (
+            title.split(":", 1)[0].strip() if ":" in title else "مناطق متأثرة"
+        )
         results.append({
             "title": title,
             "url": link,
             "region": region[:60] or "مناطق متأثرة",
-            "source": "ReliefWeb",
+            "source": source_label,
+            "image_url": img_url,
         })
     return results
 
 
-def build_candidate_cases(items: list[dict]) -> list[dict]:
+def fetch_gaza_and_humanitarian_updates(appname: str, limit: int = 5) -> list[dict]:
+    items = []
+    try:
+        items.extend(fetch_reliefweb_v2(appname=appname, limit=limit))
+    except Exception as e:
+        print(f"ملاحظة حول ReliefWeb API v2 ({e})، جارٍ استخدام تغذية ReliefWeb RSS الرسمية...")
+        items.extend(fetch_official_rss("https://reliefweb.int/updates/rss.xml", "ReliefWeb", appname=appname, limit=limit))
+
+    official_feeds = [
+        ("https://www.unrwa.org/rss.xml", "UNRWA", 2),
+        ("https://www.unocha.org/rss.xml", "OCHA", 2),
+    ]
+    for feed_url, label, feed_limit in official_feeds:
+        try:
+            feed_items = fetch_official_rss(feed_url, label, appname=appname, limit=feed_limit)
+            items.extend(feed_items)
+        except Exception as feed_err:
+            print(f"تعذر جلب تغذية {label} ({feed_err})، يتم الاستمرار بباقي المصادر.")
+
+    return items[: max(limit, 5)]
+
+
+def build_candidate_cases(items: list[dict], active_flag: bool) -> list[dict]:
     cases = []
     for item in items:
         raw_title = item["title"]
         region_txt = item["region"]
         src_txt = item["source"]
         source_url = item["url"]
+        image_url = item.get("image_url") or ""
 
         category, icon, style = classify_case(raw_title, region_txt)
-        short_title = f"مساندة إنسانية ({region_txt}): {raw_title[:85]}"[:140]
+        is_gaza = "gaza" in f"{raw_title} {region_txt}".lower() or "غزة" in f"{raw_title} {region_txt}"
+        prefix = "تقرير واحتياجات غزة" if is_gaza else f"حالة إنسانية ({region_txt})"
+        short_title = f"{prefix}: {raw_title[:85]}"[:140]
 
         description = (
-            f"حالة مستلهمة من تقرير إنساني دولي ({src_txt}) يسلّط الضوء على احتياجات في {region_txt}: {raw_title}. "
+            f"تقرير وحالة محدثة تلقائيًا من مصدر رسمي ({src_txt}) حول الاحتياجات في {region_txt}: {raw_title}. "
             f"يُستقبل التحويل يدويًا على الرقم المعلن +201026679987 وفق قواعد الشفافية الخاصة بالحملة."
         )
         need = (
-            f"توجيه المساهمات نحو دعم الاحتياجات الإنسانية ذات الأولوية في {region_txt} بعد المراجعة والتوثيق لدى إدارة الحملة."
-            + (f" المرجع الإخباري: {source_url}" if source_url else "")
+            f"دعم الاحتياجات الإنسانية العاجلة في {region_txt} وفق التقرير الموثق لدى {src_txt}."
+            + (f" المرجع الرسمي: {source_url}" if source_url else "")
         )
 
         cases.append({
@@ -121,9 +173,9 @@ def build_candidate_cases(items: list[dict]) -> list[dict]:
             "style": style,
             "description": description,
             "need": need,
-            "image_url": "",
+            "image_url": image_url,
             "video_url": "",
-            "active": False,
+            "active": active_flag,
         })
     return cases
 
@@ -168,23 +220,17 @@ def main() -> int:
     supabase_url = os.environ.get("SUPABASE_URL", "").strip()
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     dry_run = env_bool("DRY_RUN", default=False)
-    limit = max(1, min(int(os.environ.get("CASE_LIMIT", "3")), 10))
+    auto_publish = env_bool("AUTO_PUBLISH", default=True)
+    limit = max(1, min(int(os.environ.get("CASE_LIMIT", "5")), 15))
 
-    items = []
     try:
-        items = fetch_reliefweb_v2(appname=appname, limit=limit)
-        print("تم جلب التقارير عبر ReliefWeb API v2.")
+        items = fetch_gaza_and_humanitarian_updates(appname=appname, limit=limit)
     except Exception as e:
-        print(f"تعذر الاتصال بـ API v2 ({e})، جارٍ التحويل إلى تغذية ReliefWeb RSS...")
-        try:
-            items = fetch_reliefweb_rss(appname=appname, limit=limit)
-            print("تم جلب التقارير عبر تغذية ReliefWeb RSS الرسمية.")
-        except Exception as rss_err:
-            print(f"فشل جلب البيانات من ReliefWeb: {rss_err}", file=sys.stderr)
-            return 1
+        print(f"فشل جلب البيانات من المصادر الرسمية: {e}", file=sys.stderr)
+        return 1
 
-    candidates = build_candidate_cases(items)
-    print(f"تم استخراج {len(candidates)} حالة مرشحة من التقارير.")
+    candidates = build_candidate_cases(items, active_flag=auto_publish)
+    print(f"تم استخراج {len(candidates)} حالة/تقرير من المصادر المعتمدة (حالة النشر التلقائي active={auto_publish}).")
 
     if dry_run or not supabase_url or not service_key:
         print(json.dumps(candidates, ensure_ascii=False, indent=2))
@@ -194,7 +240,8 @@ def main() -> int:
         existing_titles = get_existing_titles(supabase_url, service_key)
         new_rows = [c for c in candidates if c["title"].strip().lower() not in existing_titles]
         inserted = insert_cases(supabase_url, service_key, new_rows)
-        print(f"تمت إضافة {inserted} حالة جديدة إلى جدول campaign_cases (بحالة active=false للمراجعة).")
+        status_label = "منشور (active=true)" if auto_publish else "مخفي (active=false)"
+        print(f"تمت إضافة {inserted} حالة/تقرير جديد إلى جدول campaign_cases بحالة {status_label}.")
         return 0
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")

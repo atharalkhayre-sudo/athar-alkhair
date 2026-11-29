@@ -7,8 +7,6 @@ const METHODS = Array.isArray(cfg.METHODS) ? cfg.METHODS : ["InstaPay", "فود�
 const MAX_VIDEO_SEC = Number(cfg.MAX_CASE_VIDEO_SECONDS || 60);
 const $ = id => document.getElementById(id);
 
-// لا توجد حالات تجريبية افتراضية؛ الحالات المعروضة تأتي من قاعدة البيانات فقط.
-
 let cases = [], activeCase = null, amount = 0, method = "", currentCat = "الكل", setupMode = false;
 
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
@@ -227,7 +225,6 @@ async function loadData(){
 
 loadData();
 
-// تحديث رقم التحصيل ووسائل التحويل من config.js بدل تكرار القيم داخل الصفحة.
 document.querySelectorAll(".phone-number").forEach(el => { el.textContent = PHONE; });
 const methodLabels = METHODS.join(" — ");
 document.querySelectorAll(".method-labels").forEach(el => { el.textContent = methodLabels; });

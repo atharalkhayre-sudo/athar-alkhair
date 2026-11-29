@@ -88,7 +88,6 @@ with check (
 drop policy if exists "admins read donations" on public.donations;
 create policy "admins read donations" on public.donations
 for select to authenticated using (public.is_campaign_admin());
--- لا توجد سياسة تحديث/حذف عامة للتبرعات؛ تغيير الحالة حصريًا عبر دوال RPC أدناه.
 
 drop policy if exists "public read campaign settings" on public.campaign_settings;
 create policy "public read campaign settings" on public.campaign_settings
@@ -133,7 +132,6 @@ revoke all on function public.reject_donation(bigint) from public;
 grant execute on function public.verify_donation(bigint) to authenticated;
 grant execute on function public.reject_donation(bigint) to authenticated;
 
--- Storage: صور الإثبات عامة للعرض، والرفع/الحذف للمدير المصرح فقط.
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
 values ('campaign-proofs','campaign-proofs',true,5242880,array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public=true, file_size_limit=5242880,
@@ -153,7 +151,6 @@ drop policy if exists "admins delete campaign proof images" on storage.objects;
 create policy "admins delete campaign proof images" on storage.objects
 for delete to authenticated using (bucket_id='campaign-proofs' and public.is_campaign_admin());
 
--- امنح الواجهة الصلاحيات اللازمة مع بقاء الحماية الفعلية عبر RLS.
 grant select on public.campaign_cases, public.campaign_settings to anon, authenticated;
 grant insert on public.donations to anon, authenticated;
 grant select on public.donations to authenticated;
@@ -162,9 +159,9 @@ grant insert, update, delete on public.campaign_cases to authenticated;
 grant update on public.campaign_settings to authenticated;
 grant usage, select on sequence public.donations_id_seq to anon, authenticated;
 grant usage, select on sequence public.campaign_cases_id_seq to authenticated;
+grant select, insert, update on table public.campaign_cases to service_role;
+grant usage, select on sequence public.campaign_cases_id_seq to service_role;
 
-
--- ترقية V005: دعم صورة وفيديو قصير (حد أقصى 60 ثانية) لكل حالة
 alter table public.campaign_cases
   add column if not exists image_url text not null default '',
   add column if not exists video_url text not null default '';
