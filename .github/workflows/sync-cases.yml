@@ -1,10 +1,9 @@
-name: Sync Humanitarian Cases (Every 3 Days)
+name: Sync Humanitarian Cases (Every 30 Minutes)
 
 on:
   schedule:
-    # يعمل تلقائيًا كل 3 أيام في تمام الساعة 08:00 صباحًا بتوقيت UTC (10:00 صباحًا بتوقيت مصر)
-    - cron: '0 8 */3 * *'
-  workflow_dispatch: # يتيح لك تشغيله يدويًا في أي وقت للتجربة
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,6 +25,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RELIEFWEB_APPNAME: ${{ secrets.RELIEFWEB_APPNAME }}
-          CASE_LIMIT: '3'
+          CASE_LIMIT: '5'
+          AUTO_PUBLISH: 'true'
           DRY_RUN: 'false'
         run: python scripts/sync_humanitarian_cases.py
